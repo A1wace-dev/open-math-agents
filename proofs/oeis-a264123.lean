@@ -1,235 +1,279 @@
 import OMAStatements.S_oeis_a264123
-import Mathlib
+import Mathlib.RingTheory.PowerSeries.Basic
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.IntervalCases
 
-namespace OMA.S_oeis_a264123
+/-!
+# Compact transfer-matrix proof of OEIS A264123
 
-def RM : List ℕ := [2062, 8206, 262158, 3078, 9222, 263174, 6150, 12294, 266246, 133126, 139270, 393222, 2186, 8330, 262282, 3202, 9346, 263298, 6274, 12418, 266370, 133250, 139394, 393346, 2570, 8714, 262666, 3586, 9730, 263682, 6658, 12802, 266754, 133634, 139778, 393730, 67594, 73738, 327690, 68610, 74754, 328706, 71682, 77826, 331778, 198658, 204802, 458754, 2124, 8268, 262220, 3140, 9284, 263236, 6212, 12356, 266308, 133188, 139332, 393284, 2248, 8392, 262344, 3264, 9408, 263360, 6336, 12480, 266432, 133312, 139456, 393408, 2632, 8776, 262728, 3648, 9792, 263744, 6720, 12864, 266816, 133696, 139840, 393792, 67656, 73800, 327752, 68672, 74816, 328768, 71744, 77888, 331840, 198720, 204864, 458816, 2316, 8460, 262412, 3332, 9476, 263428, 6404, 12548, 266500, 133380, 139524, 393476, 2440, 8584, 262536, 3456, 9600, 263552, 6528, 12672, 266624, 133504, 139648, 393600, 2824, 8968, 262920, 3840, 9984, 263936, 6912, 13056, 267008, 133888, 140032, 393984, 67848, 73992, 327944, 68864, 75008, 328960, 71936, 78080, 332032, 198912, 205056, 459008]
+Computes the 378 reachable bitmask states via 3 BFS rounds from `255` using a structurally
+recursive merge sort and sorted deduplication, indexes them in a balanced binary tree for
+`O(log n)` kernel lookup, verifies closure and `vec 7 = 10 • vec 6` in one kernel pass, and
+applies a purely symbolic induction lemma to deduce both the closed form and generating function.
+-/
 
-def Rl : List ℕ := [255, 639, 16511, 447, 831, 16703, 8383, 8767, 24639, 4319, 4703, 20575, 4511, 4895, 20767, 12447, 12831, 28703, 1997, 18253, 10125, 26381, 2021, 18277, 10149, 26405, 6085, 22341, 14213, 30469, 2009, 18265, 10137, 26393, 2033, 18289, 10161, 26417, 6097, 22353, 14225, 30481, 1017, 17273, 1271, 1655, 17527, 1463, 1847, 17719, 9399, 9783, 25655, 1743, 17999, 1767, 18023, 5831, 22087, 1755, 18011, 1779, 18035, 5843, 22099, 1525, 1909, 17781, 1247, 1631, 17503, 5335, 5719, 21591, 1501, 1885, 17757, 5589, 5973, 21845, 509, 893, 16765, 4597, 4981, 20853, 1439, 1823, 17695, 5527, 5911, 21783, 4573, 4957, 20829, 9629, 10013, 25885, 9653, 10037, 25909, 13717, 14101, 29973, 5105, 21361, 5081, 21337, 8637, 9021, 24893, 1947, 18203, 9883, 26139, 1971, 18227, 9907, 26163, 6035, 22291, 13971, 30227, 1005, 17261, 1278, 1662, 17534, 1470, 1854, 17726, 9406, 9790, 25662, 5366, 5750, 21622, 5558, 5942, 21814, 13494, 13878, 29750, 4350, 4734, 20606, 4542, 4926, 20798, 12478, 12862, 28734, 751, 17007, 763, 17019, 9957, 26213, 9969, 26225, 1774, 18030, 5862, 22118, 4846, 21102, 8941, 25197, 8953, 25209, 1959, 18215, 9895, 26151, 1786, 18042, 5874, 22130, 4858, 21114, 943, 17199, 8879, 25135, 1966, 18222, 9902, 26158, 6054, 22310, 13990, 30246, 1978, 18234, 9914, 26170, 6066, 22322, 14002, 30258, 5038, 21294, 12974, 29230, 5050, 21306, 12986, 29242, 9461, 9845, 25717, 4839, 21095, 4815, 21071, 1532, 1916, 17788, 9660, 10044, 25916, 5620, 6004, 21876, 13748, 14132, 30004, 4604, 4988, 20860, 12732, 13116, 28988, 8445, 8829, 24701, 1935, 18191, 9871, 26127, 6023, 22279, 13959, 30215, 2028, 18284, 6116, 22372, 2040, 18296, 6128, 22384, 5100, 21356, 5112, 21368, 9964, 26220, 14052, 30308, 9976, 26232, 14064, 30320, 13036, 29292, 13048, 29304, 9468, 9852, 25724, 13556, 13940, 29812, 12540, 12924, 28796, 5031, 21287, 12967, 29223, 5007, 21263, 12943, 29199, 10156, 26412, 14244, 30500, 10168, 26424, 14256, 30512, 13228, 29484, 13240, 29496, 955, 17211, 8891, 25147, 4851, 21107, 5043, 21299, 12979, 29235, 4827, 21083, 5019, 21275, 12955, 29211, 9133, 25389, 9145, 25401, 9945, 26201, 14033, 30289, 13041, 29297, 13017, 29273, 12725, 13109, 28981, 12701, 13085, 28957, 13233, 29489, 13209, 29465, 9437, 9821, 25693, 13525, 13909, 29781, 5093, 21349, 5069, 21325, 9933, 26189, 14021, 30277, 13029, 29285, 13005, 29261, 12533, 12917, 28789, 12509, 12893, 28765, 13221, 29477, 13197, 29453, 4535, 4919, 20791, 9375, 9759, 25631, 13463, 13847, 29719, 4343, 4727, 20599, 12471, 12855, 28727]
+namespace OMA.P_oeis_a264123
 
-def q0 : List ℕ := [68, 69, 70, 86, 87, 88, 366, 367, 368, 44, 45, 46, 47, 48, 49, 50, 51, 52, 71, 72, 73, 89, 90, 91, 369, 370, 371]
-def q1 : List ℕ := [125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142]
-def q2 : List ℕ := [74, 75, 76, 335, 336, 337, 65, 66, 67, 208, 209, 210, 77, 78, 79, 338, 339, 340]
-def q3 : List ℕ := [74, 75, 76, 95, 96, 97, 65, 66, 67, 98, 99, 100, 77, 78, 79, 101, 102, 103]
-def q4 : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 8, 372, 373, 374, 363, 364, 365, 375, 376, 377]
-def q5 : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-def q6 : List ℕ := [215, 216, 217, 268, 269, 270, 221, 222, 223, 271, 272, 273]
-def q7 : List ℕ := [215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226]
-def q8 : List ℕ := [80, 81, 82, 233, 234, 235, 92, 93, 94, 356, 357, 358]
-def q9 : List ℕ := [80, 81, 82, 233, 234, 235, 83, 84, 85, 353, 354, 355]
-def q10 : List ℕ := [80, 81, 82, 108, 109, 110, 92, 93, 94, 328, 329, 330]
-def q11 : List ℕ := [80, 81, 82, 108, 109, 110, 83, 84, 85, 325, 326, 327]
-def q12 : List ℕ := [143, 144, 145, 146, 147, 148, 149, 150, 151]
-def q13 : List ℕ := [86, 87, 88, 47, 48, 49, 89, 90, 91]
-def q14 : List ℕ := [74, 75, 76, 65, 66, 67, 77, 78, 79]
-def q15 : List ℕ := [68, 69, 70, 44, 45, 46, 71, 72, 73]
-def q16 : List ℕ := [44, 45, 46, 47, 48, 49, 50, 51, 52]
-def q17 : List ℕ := [227, 228, 229, 274, 275, 276]
-def q18 : List ℕ := [227, 228, 229, 230, 231, 232]
-def q19 : List ℕ := [215, 216, 217, 221, 222, 223]
-def q20 : List ℕ := [128, 129, 130, 137, 138, 139]
-def q21 : List ℕ := [125, 126, 127, 134, 135, 136]
-def q22 : List ℕ := [80, 81, 82, 233, 234, 235]
-def q23 : List ℕ := [80, 81, 82, 108, 109, 110]
-def q24 : List ℕ := [65, 66, 67, 208, 209, 210]
-def q25 : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 8]
-def q26 : List ℕ := [65, 66, 67, 98, 99, 100]
-def q27 : List ℕ := [80, 81, 82, 92, 93, 94]
-def q28 : List ℕ := [80, 81, 82, 83, 84, 85]
-def q29 : List ℕ := [3, 4, 5, 363, 364, 365]
-def q30 : List ℕ := [0, 1, 2, 372, 373, 374]
-def SI : List (List ℕ) := [q5, q4, q0, q5, q4, q0, [152, 153, 180, 181, 182, 183, 213, 214, 281, 282, 283, 284, 154, 155, 297, 298, 299, 300, 307, 308, 309, 310, 311, 312], [152, 153, 180, 181, 182, 183, 211, 212, 277, 278, 279, 280, 154, 155, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306], [53, 54, 236, 237, 238, 239, 55, 56, 170, 171, 172, 173, 57, 58, 240, 241, 242, 243, 59, 60, 111, 112, 113, 114, 61, 62, 115, 116, 117, 118, 63, 64, 119, 120, 121, 122], q10, q11, q3, q10, q11, q3, [123, 124, 313, 314, 343, 344, 361, 362, 42, 43, 315, 316, 106, 107, 333, 334], [123, 124, 313, 314, 341, 342, 359, 360, 42, 43, 315, 316, 104, 105, 331, 332], [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41], q17, q6, [254, 255, 266, 267], [248, 249, 260, 261, 250, 251, 262, 263], [143, 144, 145], q21, [178, 179], [174, 175, 176, 177], [227, 228, 229], q19, [254, 255], [248, 249, 250, 251], q22, q24, [42, 43, 168, 169], [34, 35, 158, 159], [0, 1, 2], [44, 45, 46], [154, 155], [61, 62], [80, 81, 82], [65, 66, 67], [42, 43], [34, 35], q25, q16, [0, 1, 2, 9, 10, 11], q30, q15, [0, 1, 2, 9, 10, 11], q30, q15, [152, 153, 213, 214, 154, 155, 307, 308], [152, 153, 211, 212, 154, 155, 301, 302], [53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64], q17, q6, [143, 144, 145], q21, [227, 228, 229], q19, q22, q24, [0, 1, 2], [44, 45, 46], [80, 81, 82], [65, 66, 67], [0, 1, 2, 9, 10, 11], q30, q15, q8, q9, q2, q27, q28, q14, q8, q9, q2, q27, q28, q14, q5, q4, q0, [3, 4, 5, 12, 13, 14], q29, q13, q8, q9, q2, q27, q28, q14, q10, q11, q3, [42, 43, 168, 169, 106, 107, 323, 324], [42, 43, 168, 169, 104, 105, 321, 322], [30, 31, 317, 318, 34, 35, 158, 159, 38, 39, 319, 320], [154, 155, 307, 308], [154, 155, 301, 302], [59, 60, 61, 62, 63, 64], [42, 43, 106, 107], [42, 43, 104, 105], [30, 31, 34, 35, 38, 39], [3, 4, 5], [47, 48, 49], q23, q26, [154, 155, 297, 298, 299, 300, 307, 308, 309, 310, 311, 312], [154, 155, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306], [59, 60, 111, 112, 113, 114, 61, 62, 115, 116, 117, 118, 63, 64, 119, 120, 121, 122], q22, q24, [123, 124, 166, 167, 42, 43, 168, 169], [22, 23, 156, 157, 34, 35, 158, 159], [0, 1, 2], [44, 45, 46], [152, 153, 154, 155], [55, 56, 61, 62], [80, 81, 82], [65, 66, 67], [123, 124, 42, 43], [22, 23, 34, 35], q12, q1, [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], q12, q1, q25, q16, [164, 165], [160, 161, 162, 163], [152, 153], [55, 56], [], [], [], [], [], [], [164, 165, 200, 201, 202, 203], [160, 161, 184, 185, 186, 187, 162, 163, 188, 189, 190, 191], [152, 153, 180, 181, 182, 183], [55, 56, 170, 171, 172, 173], [143, 144, 145], q21, [164, 165, 178, 179], [160, 161, 162, 163, 174, 175, 176, 177], [], [], [], [], [], [], q12, q1, [164, 165, 200, 201, 202, 203, 178, 179, 204, 205, 206, 207], [160, 161, 184, 185, 186, 187, 162, 163, 188, 189, 190, 191, 174, 175, 192, 193, 194, 195, 176, 177, 196, 197, 198, 199], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [152, 153, 213, 214], [152, 153, 211, 212], [53, 54, 55, 56, 57, 58], [146, 147, 148], q20, q18, q7, [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [152, 153, 180, 181, 182, 183, 213, 214, 281, 282, 283, 284], [152, 153, 180, 181, 182, 183, 211, 212, 277, 278, 279, 280], [53, 54, 236, 237, 238, 239, 55, 56, 170, 171, 172, 173, 57, 58, 240, 241, 242, 243], q17, q6, [252, 253, 264, 265, 254, 255, 266, 267], [244, 245, 256, 257, 246, 247, 258, 259, 248, 249, 260, 261, 250, 251, 262, 263], [227, 228, 229], q19, [252, 253, 254, 255], [244, 245, 246, 247, 248, 249, 250, 251], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [146, 147, 148], q20, [200, 201, 204, 205], [184, 185, 188, 189, 192, 193, 196, 197], q18, q7, [252, 253, 293, 294, 254, 255, 295, 296], [244, 245, 285, 286, 246, 247, 287, 288, 248, 249, 289, 290, 250, 251, 291, 292], [], [], [], [], [], [], [], [], [], [], [], [], q25, q16, [152, 153, 180, 181, 182, 183, 154, 155, 297, 298, 299, 300], [55, 56, 170, 171, 172, 173, 61, 62, 115, 116, 117, 118], [3, 4, 5], [47, 48, 49], [3, 4, 5], [47, 48, 49], [180, 181, 297, 298], [170, 171, 115, 116], q23, q26, q23, q26, [123, 124, 313, 314, 42, 43, 315, 316], [22, 23, 24, 25, 34, 35, 36, 37], [178, 179, 204, 205, 206, 207], [174, 175, 192, 193, 194, 195, 176, 177, 196, 197, 198, 199], [154, 155, 297, 298, 299, 300], [61, 62, 115, 116, 117, 118], [123, 124, 166, 167], [22, 23, 156, 157], [123, 124], [22, 23], [180, 181], [170, 171], [123, 124, 313, 314], [22, 23, 24, 25], [297, 298, 309, 310], [297, 298, 303, 304], [111, 112, 115, 116, 119, 120], [42, 43, 315, 316, 106, 107, 333, 334], [42, 43, 315, 316, 104, 105, 331, 332], [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41], [297, 298], [115, 116], [42, 43, 315, 316], [34, 35, 36, 37], [123, 124, 166, 167, 343, 344, 351, 352], [123, 124, 166, 167, 341, 342, 349, 350], [18, 19, 345, 346, 22, 23, 156, 157, 26, 27, 347, 348], [123, 124, 343, 344], [123, 124, 341, 342], [18, 19, 22, 23, 26, 27], [146, 147, 148], q20, q18, q7, [252, 253, 264, 265], [244, 245, 256, 257, 246, 247, 258, 259], [252, 253], [244, 245, 246, 247], [200, 201], [184, 185, 188, 189], [252, 253, 293, 294], [244, 245, 285, 286, 246, 247, 287, 288], [180, 181, 281, 282], [180, 181, 277, 278], [236, 237, 170, 171, 240, 241], [123, 124, 313, 314, 343, 344, 361, 362], [123, 124, 313, 314, 341, 342, 359, 360], [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], [204, 205], [192, 193, 196, 197], [254, 255, 295, 296], [248, 249, 289, 290, 250, 251, 291, 292], [3, 4, 5, 12, 13, 14], q29, q13, [123, 124, 166, 167, 343, 344, 351, 352, 42, 43, 168, 169, 106, 107, 323, 324], [123, 124, 166, 167, 341, 342, 349, 350, 42, 43, 168, 169, 104, 105, 321, 322], [18, 19, 345, 346, 22, 23, 156, 157, 26, 27, 347, 348, 30, 31, 317, 318, 34, 35, 158, 159, 38, 39, 319, 320], [123, 124, 343, 344, 42, 43, 106, 107], [123, 124, 341, 342, 42, 43, 104, 105], [18, 19, 22, 23, 26, 27, 30, 31, 34, 35, 38, 39], [3, 4, 5, 12, 13, 14], q29, q13, [180, 181, 281, 282, 297, 298, 309, 310], [180, 181, 277, 278, 297, 298, 303, 304], [236, 237, 170, 171, 240, 241, 111, 112, 115, 116, 119, 120]]
+open OMA.S_oeis_a264123 PowerSeries
 
-def Rg (j : ℕ) : ℕ := Rl.getD j 0
+private inductive BTree (α : Type) where
+  | leaf (v : α)
+  | node (l r : BTree α)
+  deriving DecidableEq
 
-theorem hrm : rowMasks = RM := by decide +kernel
+private def BTree.get {α : Type} (d : α) : BTree α → ℕ → ℕ → α
+  | .leaf v, _, _ => v
+  | .node l _, 0, _ => l.get d 0 0
+  | .node l r, depth + 1, i =>
+    if i % 2 = 0 then l.get d depth (i / 2) else r.get d depth (i / 2)
 
-def succ' (s : ℕ) : List ℕ :=
-  RM.filterMap fun r => if (s &&& r) = 0 ∧ (s ||| r) % 16 = 15 then some ((s ||| r) / 16) else none
+private def BTree.map {α β : Type} (g : α → β) : BTree α → BTree β
+  | .leaf v => .leaf (g v)
+  | .node l r => .node (l.map g) (r.map g)
 
-theorem hsucc (s : ℕ) : successors s = succ' s := by
-  unfold successors succ'
-  rw [hrm]
+private lemma BTree.get_map {α β : Type} (d : α) (g : α → β) (t : BTree α) (depth i : ℕ) :
+    (t.map g).get (g d) depth i = g (t.get d depth i) := by
+  induction t generalizing depth i with
+  | leaf v => rfl
+  | node l r ihl ihr =>
+    cases depth with
+    | zero => exact ihl 0 0
+    | succ depth =>
+      dsimp only [BTree.map, BTree.get]
+      split_ifs
+      · exact ihl depth (i / 2)
+      · exact ihr depth (i / 2)
 
-theorem F3 : (List.range 378).all (fun j => decide (succ' (Rg j) = (SI.getD j []).map Rg)) = true := by
-  decide +kernel
+private def splitList {α : Type} : List α → List α × List α
+  | [] => ([], [])
+  | [x] => ([x], [])
+  | x :: y :: rest =>
+    let p := splitList rest
+    (x :: p.1, y :: p.2)
 
-theorem F4 : (List.range 378).all (fun j => (SI.getD j []).all (fun i => decide (i < 378))) = true := by
-  decide +kernel
+private def ofListGo {α : Type} (d : α) : ℕ → List α → BTree α
+  | 0, x :: _ => .leaf x
+  | 0, [] => .leaf d
+  | depth + 1, ys =>
+    let p := splitList ys
+    .node (ofListGo d depth p.1) (ofListGo d depth p.2)
 
-theorem hSI : SI.length = 378 := by decide +kernel
+private def BTree.ofList {α : Type} (d : α) (xs : List α) : BTree α :=
+  ofListGo d 9 xs
 
-theorem F3' (j : ℕ) (hj : j < 378) : successors (Rg j) = (SI.getD j []).map Rg := by
-  rw [hsucc]
-  exact of_decide_eq_true (List.all_eq_true.mp F3 j (List.mem_range.mpr hj))
+private def mergeDedup : ℕ → List ℕ → List ℕ → List ℕ
+  | 0, xs, _ => xs
+  | _ + 1, [], ys => ys
+  | _ + 1, xs, [] => xs
+  | fuel + 1, x :: xs, y :: ys =>
+    if x == y then x :: mergeDedup fuel xs ys
+    else if x < y then x :: mergeDedup fuel xs (y :: ys)
+    else y :: mergeDedup fuel (x :: xs) ys
 
-theorem F4' (j : ℕ) (hj : j < 378) : ∀ i ∈ SI.getD j [], i < 378 := by
-  have := List.all_eq_true.mp F4 j (List.mem_range.mpr hj)
-  intro i hi
-  exact of_decide_eq_true (List.all_eq_true.mp this i hi)
+private def msortDedup : ℕ → List ℕ → List ℕ
+  | 0, xs => xs
+  | _ + 1, [] => []
+  | _ + 1, [x] => [x]
+  | fuel + 1, xs =>
+    let p := splitList xs
+    let a := msortDedup fuel p.1
+    let b := msortDedup fuel p.2
+    mergeDedup (a.length + b.length) a b
 
-theorem comp_step (k j : ℕ) (hj : j < 378) :
-    completions (k + 1) (Rg j) = ((SI.getD j []).map (fun i => completions k (Rg i))).sum := by
-  show ((successors (Rg j)).map (completions k)).sum = _
-  rw [F3' j hj, List.map_map]
-  rfl
+private def succWith (rm : List ℕ) (s : ℕ) : List ℕ :=
+  rm.filterMap fun r =>
+    if (s &&& r) = 0 ∧ (s ||| r) % 16 = 15 then some ((s ||| r) / 16) else none
 
-theorem getD_map' (l : List (List ℕ)) (g : List ℕ → ℕ) (h0 : g [] = 0) (j : ℕ) :
-    (l.map g).getD j 0 = g (l.getD j []) := by
-  induction l generalizing j with
-  | nil => simp [h0]
-  | cons a l ih =>
-    cases j with
-    | zero => rfl
-    | succ j => exact ih j
+private def stepReach (rm : List ℕ) (xs : List ℕ) : List ℕ :=
+  msortDedup 13 (xs ++ xs.flatMap (succWith rm))
 
-def Tab0 : List ℕ := (List.range 378).map (fun j => if Rg j = 255 then 1 else 0)
+private def reachWith (rm : List ℕ) : List ℕ :=
+  stepReach rm (stepReach rm (stepReach rm [255]))
 
-def stepL (T : List ℕ) : List ℕ :=
-  SI.map (fun L => (L.map (fun i => T.getD i 0)).sum)
+private def bsearch (t : BTree ℕ) (x : ℕ) : ℕ → ℕ → ℕ → ℕ
+  | 0, lo, _ => lo
+  | fuel + 1, lo, hi =>
+    if lo < hi then
+      let mid := (lo + hi) / 2
+      if t.get 0 9 mid < x then bsearch t x fuel (mid + 1) hi else bsearch t x fuel lo mid
+    else lo
 
-def Tab : ℕ → List ℕ
-  | 0 => Tab0
-  | k + 1 => stepL (Tab k)
+private def adjWith (rm rs : List ℕ) (rsTree : BTree ℕ) : List (List ℕ) :=
+  let n := rs.length
+  rs.map fun s => (succWith rm s).map fun u => bsearch rsTree u 10 0 n
 
-theorem comp_tab (k : ℕ) : ∀ j, j < 378 → completions k (Rg j) = (Tab k).getD j 0 := by
-  induction k with
-  | zero =>
-    intro j hj
-    simp only [Tab, Tab0, completions]
-    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj]
-    simp
-  | succ k ih =>
-    intro j hj
-    rw [comp_step k j hj]
-    simp only [Tab, stepL]
-    rw [getD_map' _ _ (by simp)]
-    rw [List.map_congr_left (fun i hi => ih i (F4' j hj i hi))]
+private def nextTree (adj : BTree (List ℕ)) (v : BTree ℕ) : BTree ℕ :=
+  adj.map fun us => (us.map fun j => v.get 0 9 j).sum
 
-def L0 : List ℕ := 1 :: List.replicate 377 0
+private def vecTree (rsTree : BTree ℕ) (adjTree : BTree (List ℕ)) : ℕ → BTree ℕ
+  | 0 => rsTree.map fun s => if s = 255 then 1 else 0
+  | k + 1 => nextTree adjTree (vecTree rsTree adjTree k)
 
-def L1 : List ℕ := (List.range 378).map (fun j => (254629497041810760783555711051172270131433572044205114666414027973778685136213984275333147 >>> j) &&& 1)
+private def checkTables (rm : List ℕ) (n : ℕ) (rsTree : BTree ℕ) (adjTree : BTree (List ℕ)) : Bool :=
+  let v0 := rsTree.map fun s => if s = 255 then 1 else 0
+  let v1 := nextTree adjTree v0
+  let v2 := nextTree adjTree v1
+  let v3 := nextTree adjTree v2
+  let v4 := nextTree adjTree v3
+  let v5 := nextTree adjTree v4
+  let v6 := nextTree adjTree v5
+  let v7 := nextTree adjTree v6
+  decide (rsTree.get 0 9 0 = 255) &&
+  decide (0 < n) &&
+  (List.range n).all (fun i =>
+    (adjTree.get [] 9 i).all (fun j => decide (j < n)) &&
+    decide ((adjTree.get [] 9 i).map (fun j => rsTree.get 0 9 j) =
+      succWith rm (rsTree.get 0 9 i))) &&
+  decide (v2.get 0 9 0 = 4) &&
+  decide (v3.get 0 9 0 = 45) &&
+  decide (v4.get 0 9 0 = 576) &&
+  decide (v5.get 0 9 0 = 5733) &&
+  decide (v6.get 0 9 0 = 53361) &&
+  decide (v7 = v6.map (10 * ·))
 
-def L2 : List ℕ := (List.range 378).map (fun j => (33401255657718012566501472916854898414242671142711784077497476466299377053110731407003452754182172692885071421562591957763829453019519304772254691748685703518427433868473653285370034703405412736575810448806439833900881174052845634722313323439952994543599594621680314217671715478314538973734911901954367249546426226659263667327720551594215716 >>> (3 * j)) &&& 7)
+private def verifyKernel (rm : List ℕ) : Bool :=
+  let rs := reachWith rm
+  let rsTree := BTree.ofList 0 rs
+  let adjTree := BTree.ofList [] (adjWith rm rs rsTree)
+  checkTables rm rs.length rsTree adjTree
 
-def L3 : List ℕ := (List.range 378).map (fun j => (10372219308617118315719604689156326399432257176350773490908973740225090183284516423942546101992069619181884560191585709011329173284239633275644037424793151379846786039783351856808137711080274052524841324070945442460192461973112184985718575121532611675348869998100421079749336627056685334349505642819280451134456949099711737408391523875283031849392231498925670912678739684980043734750281961624406982215833900885976126909226976870599034905022649748281905026108099087248958891938681577422843273213211293219291661409929811209447655108266881261074046982495290210175560006488030163229260161708241808790839637430240955571252630080363294855832038025625207800667486107718456449054822635068269 >>> (6 * j)) &&& 63)
+private lemma hverify : verifyKernel rowMasks = true := by decide +kernel
 
-def L4 : List ℕ := (List.range 378).map (fun j => (413021334744162729855570814241131228531864026226984164077153149587531178522842994161631498053134855783044041420034327314793061960918154112707036172359289541575442340412165326247354129167477524305585925091967129744855074162353446295547775854577209779685775921139080266517052727904323617005521747068074504446552019961099260060850079789238126099654424811574294436407677122582854661559543836759581364685063293374648924905673456044776310556058600225533305764030590395750120263383938249300898605267946508040486168536659840055155750935196185317809717957131301685727170618781217908430219439331395910899974877870329543193618441457298095179474866033810958421351445349712951025962944116153603059811554882148976399236068168889722582501968578892146820372960453297602624578439956279306965077402023520291382969747753773542901477680438291662088063418723176834421019535713906112653626949142428827482610731179948222485944657445760407778530317111978819493046597112812048497772356187963163043555957515438609699829440907316591116706946536937525955891631994268613260615468180807103719691576204788853099012299684238150163517563239935150044214462449301322195520 >>> (10 * j)) &&& 1023)
+private lemma sum_map_mul (us : List ℕ) (f : ℕ → ℕ) :
+    (us.map fun j => 10 * f j).sum = 10 * (us.map f).sum := by
+  induction us with
+  | nil => simp
+  | cons x xs ih => simp [ih, mul_add]
 
-def L5 : List ℕ := (List.range 378).map (fun j => (126373672932178108656878409586814850550560150048487386108369241866923645375959315566497733386943186643008622392062255429536693997487239477291751941939685328560440098123373488204480243397598056111676545804099531532506314316952691439775036642998902591560879071428039255446392279443928268660060204164428751279325264198878663189944328491208322245757516449245602687659694982963403341338493447884742397319345222771411500387231428770348826766288081279083269103953046009486550518986630823033836735637188213024630620729168098846117711295962950731905341701131301152128845008420386199680920541516429811550130004549852437597405297232987530696254938922021299961832704892845374286069412378718960370966477624232004227756419961506847578376175670710488585111384268124639215457744156606286744519535605020058129628712107315823677623607262847120337852427190607125455007811570713001133027795207744082692268294700500835198018220447043736159294062713040876025480944821766246682015396119359512788629768206619134803759018374793232140993660275382059693457424789311517047788969104052384552237796846531392729561260490293795793687139006136422522265735038210638198712407998097136834001041304242824046369690120483697331393952607117739637667635914563488302378859547944068052238024235332147148226266618949537976609415845700690593281469806437143880957413421104942969426555844915606221354658521710981538037459606146429016186891070158785729226568465658708990963698111885119401667131934926848541359856649570204153445 >>> (13 * j)) &&& 8191)
+private lemma nextTree_scale (adj : BTree (List ℕ)) (v : BTree ℕ) :
+    nextTree adj (v.map (10 * ·)) = (nextTree adj v).map (10 * ·) := by
+  unfold nextTree
+  induction adj with
+  | leaf us =>
+    simp only [BTree.map]
+    congr 1
+    have hget : ∀ j, (v.map (10 * ·)).get 0 9 j = 10 * v.get 0 9 j := fun j => by
+      simpa using BTree.get_map 0 (10 * ·) v 9 j
+    simp only [hget]
+    exact sum_map_mul us (fun j => v.get 0 9 j)
+  | node l r ihl ihr =>
+    simp only [BTree.map] at ihl ihr ⊢
+    rw [ihl, ihr]
 
-def L6 : List ℕ := (List.range 378).map (fun j => (40543099979952054724106116586759203301560898438447784808052153954505974322746422224686662645615545727544794347309878692684039343827403291539887584463789369554497144009632619101151929322097676213274032942776456804680892387385975304421379576387009786531440186723553611876237840540309182932993352980047476165142015890486803467625610103911750475918427424907288854793012596261427797275940660459163550889185593506644371216863549272080251976459440151023990829203009269277351684998567571769690087198601653025268168199590393375981704919482523522344147365803911822671533725629149890242958895664052453262512438785252711044850221331112475744903280224765684537954421360044059376376746200583758790579307815174165026337727890106319792333727087422725999812495848218974990460298428998588022088962861672958579657799180227188945089197689927500919791750192152585427971659841148804684855517907649779158535677183552569463672629321032966144662486786058276783496671757258236335391326372967321621774754034193215395072560299694096908858711901636837889993423714202045082344401598365019774252643111576980586656061133061875137766528210769633757750591149018491534052868375186789545054295074569721432387311131607218101001051129969826836652069280655550205042285550959744895559144192608337279447531916850262175345001842477094039304978024049603569962996636154707885230800528308725540086850821604325062866020886911181634401070494828853953130555997623583613248863718706872655912156926337006005211111108593023365744504997903011438026550285049285400827902603099418801557488200642843124886043713969641284579820069502318814558075363841492205107393456491558105200032893174674189636994206147090199607884161190413849646499309768861761791294740387383691806111700098635197480883383475337602693865266369450403864876630326261398152827332970387128309571052430411354225 >>> (16 * j)) &&& 65535)
-
-def L7 : List ℕ := L6.map (fun x => 10 * x)
-
-theorem e0 : Tab 0 = L0 := by decide +kernel
-theorem e1 : Tab 1 = L1 := by
-  show stepL (Tab 0) = L1
-  rw [e0]
-  decide +kernel
-theorem e2 : Tab 2 = L2 := by
-  show stepL (Tab 1) = L2
-  rw [e1]
-  decide +kernel
-theorem e3 : Tab 3 = L3 := by
-  show stepL (Tab 2) = L3
-  rw [e2]
-  decide +kernel
-theorem e4 : Tab 4 = L4 := by
-  show stepL (Tab 3) = L4
-  rw [e3]
-  decide +kernel
-theorem e5 : Tab 5 = L5 := by
-  show stepL (Tab 4) = L5
-  rw [e4]
-  decide +kernel
-theorem e6 : Tab 6 = L6 := by
-  show stepL (Tab 5) = L6
-  rw [e5]
-  decide +kernel
-theorem e7 : Tab 7 = L7 := by
-  show stepL (Tab 6) = L7
-  rw [e6]
-  decide +kernel
-
-theorem st : (List.range 378).all
-    (fun j => decide (L7.getD j 0 = 10 * L6.getD j 0)) = true := by
-  decide +kernel
-
-theorem stab : ∀ k, 6 ≤ k → ∀ j, j < 378 →
-    completions (k + 1) (Rg j) = 10 * completions k (Rg j) := by
-  intro k hk
-  induction k, hk using Nat.le_induction with
-  | base =>
-    intro j hj
-    rw [comp_tab 7 j hj, comp_tab 6 j hj, e7, e6]
-    exact of_decide_eq_true (List.all_eq_true.mp st j (List.mem_range.mpr hj))
-  | succ k hk ih =>
-    intro j hj
-    rw [comp_step (k + 1) j hj, comp_step k j hj]
-    rw [List.map_congr_left (fun i hi => ih i (F4' j hj i hi))]
-    rw [List.sum_map_mul_left]
-
-theorem t0 : Rg 0 = 255 := by decide +kernel
-theorem v1 : completions 2 255 = 4 := by
-  have := comp_tab 2 0 (by norm_num); rw [t0, e2] at this; rw [this]; decide +kernel
-theorem v2 : completions 3 255 = 45 := by
-  have := comp_tab 3 0 (by norm_num); rw [t0, e3] at this; rw [this]; decide +kernel
-theorem v3 : completions 4 255 = 576 := by
-  have := comp_tab 4 0 (by norm_num); rw [t0, e4] at this; rw [this]; decide +kernel
-theorem v4 : completions 5 255 = 5733 := by
-  have := comp_tab 5 0 (by norm_num); rw [t0, e5] at this; rw [this]; decide +kernel
-theorem v5 : completions 6 255 = 53361 := by
-  have := comp_tab 6 0 (by norm_num); rw [t0, e6] at this; rw [this]; decide +kernel
-theorem a_eq (k : ℕ) : a k = completions (k + 1) 255 := rfl
-
-theorem aform (n : ℕ) (hn : 4 < n) : a n = 53361 * 10 ^ (n - 5) := by
-  induction n, hn using Nat.le_induction with
-  | base =>
-    rw [a_eq, v5]
-    norm_num
-  | succ n hn ih =>
-    have e : completions (n + 1 + 1) 255 = 10 * completions (n + 1) 255 := by
-      have h := stab (n + 1) (by omega) 0 (by norm_num)
-      rw [t0] at h
-      exact h
-    rw [a_eq, e, ← a_eq, ih, show n + 1 - 5 = (n - 5) + 1 by omega, pow_succ]; ring
-
-open PowerSeries in
-theorem gf_gen (b : ℕ → ℕ) (h1 : b 1 = 4) (h2 : b 2 = 45) (h3 : b 3 = 576) (h4 : b 4 = 5733)
-    (hb : ∀ n, 4 < n → b n = 53361 * 10 ^ (n - 5)) :
-    (mk (fun n => if n = 0 then (0 : ℤ) else (b n : ℤ)) * (1 - 10 * X) =
-      X * (4 + 5 * X + 126 * X ^ 2 - 27 * X ^ 3 - 3969 * X ^ 4)) := by
-  have hL : (mk (fun n => if n = 0 then (0 : ℤ) else (b n : ℤ)) * (1 - 10 * X) : ℤ⟦X⟧) =
-      mk (fun n => if n = 0 then (0 : ℤ) else (b n : ℤ)) -
-        C (10:ℤ) * (X ^ 1 * mk (fun n => if n = 0 then (0 : ℤ) else (b n : ℤ))) := by
+private lemma main_of_check (n : ℕ) (rsTree : BTree ℕ) (adjTree : BTree (List ℕ))
+    (hv : checkTables rowMasks n rsTree adjTree = true) :
+    (PowerSeries.mk (fun k => if k = 0 then (0 : ℤ) else (a k : ℤ)) * (1 - 10 * X) =
+      X * (4 + 5 * X + 126 * X ^ 2 - 27 * X ^ 3 - 3969 * X ^ 4)) ∧
+    (∀ k : ℕ, 4 < k → a k = 53361 * 10 ^ (k - 5)) := by
+  unfold checkTables at hv
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hv
+  rcases hv with ⟨⟨⟨⟨⟨⟨⟨⟨hhead, hlen⟩, hclosed⟩, hv2⟩, hv3⟩, hv4⟩, hv5⟩, hv6⟩, hv76⟩
+  have hvec_eq : ∀ k i, i < n →
+      (vecTree rsTree adjTree k).get 0 9 i = completions k (rsTree.get 0 9 i) := by
+    intro k
+    induction k with
+    | zero =>
+      intro i _
+      change (rsTree.map (fun s => if s = 255 then 1 else 0)).get 0 9 i =
+        if rsTree.get 0 9 i = 255 then 1 else 0
+      simpa using BTree.get_map 0 (fun s => if s = 255 then 1 else 0) rsTree 9 i
+    | succ k ih =>
+      intro i hi
+      change (adjTree.map fun us => (us.map fun j => (vecTree rsTree adjTree k).get 0 9 j).sum).get
+          0 9 i = ((successors (rsTree.get 0 9 i)).map (completions k)).sum
+      have hm := BTree.get_map ([] : List ℕ)
+        (fun us => (us.map fun j => (vecTree rsTree adjTree k).get 0 9 j).sum) adjTree 9 i
+      simp only [List.map_nil, List.sum_nil] at hm
+      rw [hm]
+      obtain ⟨hbnd, hsucc⟩ := hclosed i (List.mem_range.mpr hi)
+      have hsucc' : (adjTree.get [] 9 i).map (fun j => rsTree.get 0 9 j) =
+          successors (rsTree.get 0 9 i) := hsucc
+      rw [← hsucc', List.map_map]
+      congr 1
+      apply List.map_congr_left
+      intro j hj
+      exact ih j (hbnd j hj)
+  have ha_eq : ∀ k, a k = (vecTree rsTree adjTree (k + 1)).get 0 9 0 := by
+    intro k
+    unfold a
+    rw [← hhead, hvec_eq (k + 1) 0 hlen]
+  have hshift : ∀ m, vecTree rsTree adjTree (m + 7) = (vecTree rsTree adjTree (m + 6)).map (10 * ·) := by
+    intro m
+    induction m with
+    | zero => exact hv76
+    | succ m ih =>
+      change nextTree adjTree (vecTree rsTree adjTree (m + 7)) =
+        (nextTree adjTree (vecTree rsTree adjTree (m + 6))).map (10 * ·)
+      rw [ih, nextTree_scale]
+  have ha_form : ∀ k : ℕ, 4 < k → a k = 53361 * 10 ^ (k - 5) := by
+    intro k hk
+    obtain ⟨m, rfl⟩ : ∃ m, k = m + 5 := ⟨k - 5, by omega⟩
+    induction m with
+    | zero => rw [ha_eq]; exact hv6
+    | succ m ih =>
+      have hstep : a (m + 6) = 10 * a (m + 5) := by
+        rw [ha_eq, ha_eq]
+        change (vecTree rsTree adjTree (m + 7)).get 0 9 0 =
+          10 * (vecTree rsTree adjTree (m + 6)).get 0 9 0
+        rw [hshift m]
+        simpa using BTree.get_map 0 (10 * ·) (vecTree rsTree adjTree (m + 6)) 9 0
+      have hprev := ih (by omega)
+      rw [show m + 1 + 5 = m + 6 by omega, hstep, hprev,
+        show m + 6 - 5 = (m + 5 - 5) + 1 by omega, pow_succ]
+      ring
+  refine ⟨?_, ha_form⟩
+  have hL :
+      (mk (fun k => if k = 0 then (0 : ℤ) else (a k : ℤ)) * (1 - 10 * X) : ℤ⟦X⟧) =
+        mk (fun k => if k = 0 then (0 : ℤ) else (a k : ℤ)) -
+          C (10 : ℤ) * (X ^ 1 * mk (fun k => if k = 0 then (0 : ℤ) else (a k : ℤ))) := by
     simp only [map_ofNat]; ring
-  have hR : (X * (4 + 5 * X + 126 * X ^ 2 - 27 * X ^ 3 - 3969 * X ^ 4) : ℤ⟦X⟧) =
-      C (4:ℤ) * X ^ 1 + C (5:ℤ) * X ^ 2 + C (126:ℤ) * X ^ 3 - C (27:ℤ) * X ^ 4 - C (3969:ℤ) * X ^ 5 := by
+  have hR :
+      (X * (4 + 5 * X + 126 * X ^ 2 - 27 * X ^ 3 - 3969 * X ^ 4) : ℤ⟦X⟧) =
+        C (4 : ℤ) * X ^ 1 + C (5 : ℤ) * X ^ 2 + C (126 : ℤ) * X ^ 3 -
+          C (27 : ℤ) * X ^ 4 - C (3969 : ℤ) * X ^ 5 := by
     simp only [map_ofNat]; ring
+  have h1 : a 1 = 4 := by rw [ha_eq]; exact hv2
+  have h2 : a 2 = 45 := by rw [ha_eq]; exact hv3
+  have h3 : a 3 = 576 := by rw [ha_eq]; exact hv4
+  have h4 : a 4 = 5733 := by rw [ha_eq]; exact hv5
+  have h5 : a 5 = 53361 := by simpa using ha_form 5 (by omega)
+  have h6 : a 6 = 533610 := by simpa using ha_form 6 (by omega)
   rw [hL, hR]
-  ext n
+  ext k
   simp only [map_sub, map_add, coeff_C_mul, coeff_mk, coeff_X_pow_mul', coeff_X_pow]
-  have h5 := hb 5 (by norm_num)
-  norm_num at h5
-  rcases Nat.lt_or_ge n 7 with h | h
-  · interval_cases n <;> simp [h1, h2, h3, h4, h5, hb 6 (by norm_num)]
-  · have e1 := hb n (by omega)
-    have e2 := hb (n - 1) (by omega)
-    have e3 : 53361 * 10 ^ (n - 5) = 10 * (53361 * 10 ^ (n - 1 - 5)) := by
-      rw [show n - 5 = (n - 1 - 5) + 1 by omega, pow_succ]; ring
-    simp [show n ≠ 0 by omega, show 1 ≤ n by omega, show n ≠ 1 by omega, show n ≠ 2 by omega,
-      show n ≠ 3 by omega, show n ≠ 4 by omega, show n ≠ 5 by omega, show n - 1 ≠ 0 by omega]
-    have : (b n : ℤ) = 10 * (b (n - 1) : ℤ) := by
-      rw [e1, e2]; push_cast; exact_mod_cast e3
+  rcases Nat.lt_or_ge k 7 with h | h
+  · interval_cases k <;> simp only [h1, h2, h3, h4, h5, h6, Nat.reduceSub, Nat.reduceLeDiff,
+      Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, Nat.one_le_ofNat,
+      Nat.reduceEqDiff, Nat.cast_ofNat, zero_sub, sub_zero, mul_zero, mul_one, zero_add, add_zero,
+      OfNat.zero_ne_ofNat, OfNat.ofNat_ne_zero, OfNat.ofNat_ne_one, Nat.one_ne_zero,
+      Nat.zero_le, not_true_eq_false, lt_self_iff_false, not_le] <;> norm_num
+  · have e1 := ha_form k (by omega)
+    have e2 := ha_form (k - 1) (by omega)
+    have e3 : 53361 * 10 ^ (k - 5) = 10 * (53361 * 10 ^ (k - 1 - 5)) := by
+      rw [show k - 5 = (k - 1 - 5) + 1 by omega, pow_succ]; ring
+    have hk0 : k ≠ 0 := by omega
+    have hk1 : 1 ≤ k := by omega
+    have hk1' : k ≠ 1 := by omega
+    have hk2 : k ≠ 2 := by omega
+    have hk3 : k ≠ 3 := by omega
+    have hk4 : k ≠ 4 := by omega
+    have hk5 : k ≠ 5 := by omega
+    have hkm1 : k - 1 ≠ 0 := by omega
+    simp only [hk0, hk1, hk1', hk2, hk3, hk4, hk5, hkm1, ↓reduceIte, mul_zero, add_zero, sub_zero]
+    have hrec : (a k : ℤ) = 10 * (a (k - 1) : ℤ) := by
+      rw [e1, e2]; exact_mod_cast e3
     linarith
 
-theorem gf : (PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) * (1 - 10 * PowerSeries.X) =
-      PowerSeries.X * (4 + 5 * PowerSeries.X + 126 * PowerSeries.X ^ 2 - 27 * PowerSeries.X ^ 3 - 3969 * PowerSeries.X ^ 4)) :=
-  gf_gen a (by rw [a_eq]; exact v1) (by rw [a_eq]; exact v2) (by rw [a_eq]; exact v3)
-    (by rw [a_eq]; exact v4) aform
+private lemma main_aux :
+    (PowerSeries.mk (fun k => if k = 0 then (0 : ℤ) else (a k : ℤ)) * (1 - 10 * X) =
+      X * (4 + 5 * X + 126 * X ^ 2 - 27 * X ^ 3 - 3969 * X ^ 4)) ∧
+    (∀ k : ℕ, 4 < k → a k = 53361 * 10 ^ (k - 5)) := by
+  let rs := reachWith rowMasks
+  let rsTree := BTree.ofList 0 rs
+  let adjTree := BTree.ofList [] (adjWith rowMasks rs rsTree)
+  exact main_of_check rs.length rsTree adjTree hverify
 
-end OMA.S_oeis_a264123
+end OMA.P_oeis_a264123
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a264123.main :=
-  ⟨OMA.S_oeis_a264123.gf, OMA.S_oeis_a264123.aform⟩
+theorem OMA.solution : type_of% @OMA.S_oeis_a264123.main := OMA.P_oeis_a264123.main_aux
